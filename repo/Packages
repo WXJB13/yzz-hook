@@ -1,0 +1,15 @@
+Package: com.local.yzzhook
+Name: YZZHook
+Depends: mobilesubstrate (>= 0.9.7100), preferenceloader, firmware (>= 15.0)
+Maintainer: local
+Author: local
+Description: Local pass-through capture of Pinduoduo goods detail response. Read-only, no extra requests.
+Section: Tweaks
+Architecture: iphoneos-arm64
+Version: 1.0-1+debug
+Installed-Size: 172
+Filename: ./YZZHook.deb
+Size: 5780
+MD5sum: 3329bb1b1a09de8ee7692c076a7f5416
+SHA1: 8a24f5d4121b958df5e79870a1439b3d3dce18bc
+SHA256: b8fd8818a3e3faf2e834fe09adb9c009146878875bcf23361e973181e876ca53
