@@ -12,19 +12,29 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Install dpkg
+        run: |
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          brew install dpkg || brew upgrade dpkg || true
+          command -v dpkg-deb
+
       - name: Install Theos + iOS SDK
         run: |
           set -e
-          export THEOS="$HOME/theos"
+          export THEOS="$GITHUB_WORKSPACE/theos"
           echo "THEOS=$THEOS" >> "$GITHUB_ENV"
           git clone --recursive https://github.com/theos/theos.git "$THEOS"
-          rm -rf "$THEOS/sdks" && git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks"
-          brew install dpkg
+          # theos 新版本可能自带 sdks 目录；仅在缺失时才补 clone
+          if [ -z "$(ls -A "$THEOS/sdks" 2>/dev/null | grep sdk)" ]; then
+            rm -rf "$THEOS/sdks"
+            git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks"
+          fi
+          ls "$THEOS/sdks" | head -5
 
       - name: Build package
         run: |
           set -e
-          export THEOS="$HOME/theos"
+          export THEOS="$GITHUB_WORKSPACE/theos"
           make clean || true
           make package
 
