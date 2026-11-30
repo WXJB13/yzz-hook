@@ -18,7 +18,7 @@ jobs:
           export THEOS="$HOME/theos"
           echo "THEOS=$THEOS" >> "$GITHUB_ENV"
           git clone --recursive https://github.com/theos/theos.git "$THEOS"
-          git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks"
+          rm -rf "$THEOS/sdks" && git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks"
           brew install dpkg
 
       - name: Build package
