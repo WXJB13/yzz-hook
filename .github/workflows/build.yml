@@ -1,0 +1,36 @@
+name: Build YZZHook (.deb)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Theos + iOS SDK
+        run: |
+          set -e
+          export THEOS="$HOME/theos"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+          git clone --recursive https://github.com/theos/theos.git "$THEOS"
+          git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks"
+          brew install dpkg
+
+      - name: Build package
+        run: |
+          set -e
+          export THEOS="$HOME/theos"
+          make clean || true
+          make package
+
+      - name: Upload .deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: YZZHook-deb
+          path: packages/*.deb
+          if-no-files-found: error
