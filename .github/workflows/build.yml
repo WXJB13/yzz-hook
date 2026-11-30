@@ -15,8 +15,9 @@ jobs:
       - name: Install dpkg
         run: |
           export HOMEBREW_NO_AUTO_UPDATE=1
-          brew install dpkg || brew upgrade dpkg || true
+          brew install dpkg ldid || brew upgrade dpkg ldid || true
           command -v dpkg-deb
+          command -v ldid
 
       - name: Install Theos + iOS SDK
         run: |
