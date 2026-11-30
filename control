@@ -1,0 +1,9 @@
+Package: com.local.yzzhook
+Name: YZZHook
+Version: 1.0
+Architecture: iphoneos-arm64
+Depends: mobilesubstrate (>= 0.9.7100), preferenceloader, firmware (>= 15.0)
+Maintainer: local
+Author: local
+Description: Local pass-through capture of Pinduoduo goods detail response. Read-only, no extra requests.
+Section: Tweaks
