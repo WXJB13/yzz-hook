@@ -1,6 +1,6 @@
 Package: com.local.yzzhook
 Name: YZZHook
-Version: 1.0-3
+Version: 1.0-4
 Architecture: iphoneos-arm64
 Depends: firmware (>= 15.0)
 Maintainer: local
