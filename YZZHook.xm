@@ -1,27 +1,46 @@
 /*
- * 常驻版采集端（Theos / Logos），和原厂插件同模式：
- * 在拼多多 APP 进程内旁路复制商品详情响应，落地到队列目录，由电脑端接收端解析入库。
+ * 常驻版采集端（Theos / Logos）
+ * 在拼多多进程内旁路复制商品详情响应，落地到队列目录，由电脑端解析入库。
  * 只读，不改包、不重放、不补发请求；仅用户真实点开商品时命中。
  *
- * v1.0-3 变更：
- *   1) 加载即在队列目录写 _hook_alive.txt —— 一眼判断 tweak 是否真的注入进拼多多进程
- *   2) 每次命中追加 _hits.log —— 不用 ls 也能看抓到几条、什么时候抓的
- *   3) 目录在加载时就建好，不再等第一次命中
- *
- * 队列目录：/var/mobile/Documents/yz_queue
+ * v1.0-4 变更（针对「装了没反应」）：
+ *   1) 双写：应用自身沙盒 tmp（一定可写）+ /var/mobile/Documents/yz_queue（越狱路径，可能被沙盒拦）
+ *      —— 两边都写心跳，就能区分「dylib 没加载」和「加载了但沙盒不让写」
+ *   2) 心跳文件名带 pid，方便确认是哪一次启动
+ *   3) 队列同时落在两处，容器内的那份可用 SSH 直接拉走
  */
 #import <Foundation/Foundation.h>
 #import <unistd.h>
 
-static NSString * const kQueue = @"/var/mobile/Documents/yz_queue";
-static NSString * const kAlive = @"/var/mobile/Documents/yz_queue/_hook_alive.txt";
-static NSString * const kHits  = @"/var/mobile/Documents/yz_queue/_hits.log";
+static NSString * const kJailQueue = @"/var/mobile/Documents/yz_queue";
 static const NSUInteger kMinSize = 20000;
 
 static NSString *yz_now(void) {
     NSDateFormatter *f = [[NSDateFormatter alloc] init];
     f.dateFormat = @"yyyy-MM-dd HH:mm:ss";
     return [f stringFromDate:[NSDate date]];
+}
+
+/* 应用沙盒内的队列目录（一定可写） */
+static NSString *yz_tmp_queue(void) {
+    NSString *d = [NSTemporaryDirectory() stringByAppendingPathComponent:@"yz_queue"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:d
+                             withIntermediateDirectories:YES attributes:nil error:nil];
+    return d;
+}
+
+/* 两个目录都写（容器内 + 越狱路径），返回第一个成功的路径 */
+static NSString *yz_write(NSString *name, NSData *data) {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *first = nil;
+    for (NSString *dir in @[yz_tmp_queue(), kJailQueue]) {
+        [fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+        NSString *path = [dir stringByAppendingPathComponent:name];
+        if ([data writeToFile:path atomically:YES]) {
+            if (!first) first = path;
+        }
+    }
+    return first;
 }
 
 static void yz_append(NSString *path, NSString *line) {
@@ -33,31 +52,28 @@ static void yz_append(NSString *path, NSString *line) {
     @try {
         [fh seekToEndOfFile];
         [fh writeData:[line dataUsingEncoding:NSUTF8StringEncoding]];
-    } @catch (NSException *e) {
-    }
+    } @catch (NSException *e) {}
     [fh closeFile];
 }
 
-/* 加载心跳：只要这个文件出现，就说明 dylib 已经被注入进当前进程 */
+/* 加载心跳：dylib 一旦被注入就会留下这个文件 */
 %ctor {
     @try {
-        NSFileManager *fm = [NSFileManager defaultManager];
-        [fm createDirectoryAtPath:kQueue withIntermediateDirectories:YES attributes:nil error:nil];
+        NSString *bundle = [[NSBundle mainBundle] bundleIdentifier] ?: @"?";
         NSString *info = [NSString stringWithFormat:
-                          @"loaded pid=%d time=%@ ver=1.0-3 bundle=%@\n",
-                          getpid(), yz_now(),
-                          [[NSBundle mainBundle] bundleIdentifier] ?: @"?"];
-        [info writeToFile:kAlive atomically:YES encoding:NSUTF8StringEncoding error:nil];
-        NSLog(@"[yz] %@", info);
+                          @"loaded pid=%d time=%@ ver=1.0-4 bundle=%@ tmp=%@\n",
+                          getpid(), yz_now(), bundle, yz_tmp_queue()];
+        NSData *d = [info dataUsingEncoding:NSUTF8StringEncoding];
+        NSString *p1 = yz_write([NSString stringWithFormat:@"_alive_%d.txt", getpid()], d);
+        yz_write(@"_hook_alive.txt", d);
+        NSLog(@"[yz] %@ -> %@", info, p1);
     } @catch (NSException *e) {
         NSLog(@"[yz] ctor %@", e);
     }
 }
 
-/* 命中判据（实测 2026-11-29，29 条真实数据）：
- *   顶层必有 goods + price；goods 内必有 goods_id + goods_name。
- *   价格在顶层 price.min_group_price（单位分）。
- *   goods.short_name 是去掉【品牌】前缀的商品名。 */
+/* 命中判据（实测 29 条真实数据）：
+ *   顶层必有 goods + price；goods 内必有 goods_id + goods_name。 */
 %hook NSJSONSerialization
 
 + (id)JSONObjectWithData:(NSData *)data options:(NSUInteger)opt error:(NSError **)error {
@@ -71,17 +87,17 @@ static void yz_append(NSString *path, NSString *line) {
 
         NSString *gid = [NSString stringWithFormat:@"%@", g[@"goods_id"]];
         NSFileManager *fm = [NSFileManager defaultManager];
-        [fm createDirectoryAtPath:kQueue withIntermediateDirectories:YES attributes:nil error:nil];
-        NSString *path = [kQueue stringByAppendingPathComponent:
-                          [NSString stringWithFormat:@"%@.json", gid]];
-        if ([fm fileExistsAtPath:path]) return result;
+        NSString *exist = [yz_tmp_queue() stringByAppendingPathComponent:
+                           [NSString stringWithFormat:@"%@.json", gid]];
+        if ([fm fileExistsAtPath:exist]) return result;
 
-        NSString *tmp = [path stringByAppendingString:@".tmp"];
-        [data writeToFile:tmp atomically:YES];
-        [fm moveItemAtPath:tmp toPath:path error:nil];
-        yz_append(kHits, [NSString stringWithFormat:@"%@  %luB  %@\n",
-                          gid, (unsigned long)data.length, yz_now()]);
-        NSLog(@"[yz] HIT %@ %luB", gid, (unsigned long)data.length);
+        NSString *p = yz_write([NSString stringWithFormat:@"%@.json", gid], data);
+        if (p) {
+            yz_append([yz_tmp_queue() stringByAppendingPathComponent:@"_hits.log"],
+                      [NSString stringWithFormat:@"%@  %luB  %@  -> %@\n",
+                       gid, (unsigned long)data.length, yz_now(), p]);
+            NSLog(@"[yz] HIT %@ %luB -> %@", gid, (unsigned long)data.length, p);
+        }
     } @catch (NSException *e) {
         NSLog(@"[yz] %@", e);
     }
