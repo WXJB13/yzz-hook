@@ -1,9 +1,9 @@
 export TARGET := iphone:clang:latest:15.0
 export ARCHS := arm64 arm64e
 
-# Dopamine 是 rootless 越狱：包必须按 rootless 打（装到 /var/jb），
-# 且 data.tar 必须 gzip —— iOS 的 dpkg 不认 lzma，会直接装失败。
+# Dopamine 是无根越狱：包必须装到 /var/jb，否则装了等于没装
 export THEOS_PACKAGE_SCHEME := rootless
+# iOS 自带 dpkg 不认 lzma/xz，必须 gzip（CI 里还会用 dpkg-deb -Z gzip 强制重打一次）
 export THEOS_PACKAGE_COMPRESSION := gzip
 
 include $(THEOS)/makefiles/common.mk
