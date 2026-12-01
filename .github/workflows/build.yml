@@ -12,11 +12,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install dpkg
+      - name: Install dpkg + ldid
         run: |
           export HOMEBREW_NO_AUTO_UPDATE=1
           brew install dpkg ldid || brew upgrade dpkg ldid || true
           command -v dpkg-deb
+          command -v ldid
 
       - name: Install Theos + iOS SDK
         run: |
@@ -37,9 +38,9 @@ jobs:
           export THEOS_PACKAGE_SCHEME=rootless
           export THEOS_PACKAGE_COMPRESSION=gzip
           make clean || true
-          make package
+          make package FINALPACKAGE=1 DEBUG=0
 
-      - name: Force repack to gzip (iOS dpkg has no lzma)
+      - name: Repack to gzip and verify rootless layout
         run: |
           set -e
           ls -l packages/
@@ -47,21 +48,7 @@ jobs:
             rm -rf _x && mkdir _x
             dpkg-deb -R "$d" _x
             dpkg-deb -Z gzip -b _x "$d"
-            echo "--- members of $d ---"
-            dpkg-deb -I "$d" || true
-            python3 - "$d" <<'PY'
-import sys
-b=open(sys.argv[1],'rb').read()
-assert b[:8]==b'!<arch>\n', 'not an ar archive'
-names=[]
-off=8
-while off+60<=len(b):
-    h=b[off:off+60]; n=h[0:16].decode().strip().rstrip('/'); s=int(h[48:58].decode().strip() or 0)
-    names.append(n); off+=60+s+(s%2)
-print('members:', names)
-assert 'data.tar.gz' in names, 'data.tar is NOT gzip -> will fail on iOS'
-print('OK: data.tar.gz present')
-PY
+            python3 check_deb.py "$d"
           done
 
       - name: Upload .deb
