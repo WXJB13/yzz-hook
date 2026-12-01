@@ -1,11 +1,9 @@
 Package: com.local.yzzhook
 Name: YZZHook
-Version: 1.0-4
+Version: 1.0-5
 Architecture: iphoneos-arm64
-Depends: firmware (>= 15.0)
+Depends: mobilesubstrate (>= 0.9.7100), preferenceloader, firmware (>= 15.0)
 Maintainer: local
 Author: local
-Description: 拼多多商品详情旁路采集（进程内只读，不发额外请求）
- 在拼多多进程里旁路读取已经发生的商品详情响应，落到 /var/mobile/Documents/yz_queue，
- 由电脑端接收端解析入库。只读，不联网，不额外请求，不影响账号。
+Description: Local pass-through capture of Pinduoduo goods detail response. Read-only, no extra requests. v1.0-5: probe log + relaxed detail match + store goods-list capture.
 Section: Tweaks
