@@ -17,7 +17,6 @@ jobs:
           export HOMEBREW_NO_AUTO_UPDATE=1
           brew install dpkg ldid || brew upgrade dpkg ldid || true
           command -v dpkg-deb
-          command -v ldid
 
       - name: Install Theos + iOS SDK
         run: |
@@ -25,19 +24,45 @@ jobs:
           export THEOS="$GITHUB_WORKSPACE/theos"
           echo "THEOS=$THEOS" >> "$GITHUB_ENV"
           git clone --recursive https://github.com/theos/theos.git "$THEOS"
-          # theos 新版本可能自带 sdks 目录；仅在缺失时才补 clone
           if [ -z "$(ls -A "$THEOS/sdks" 2>/dev/null | grep sdk)" ]; then
             rm -rf "$THEOS/sdks"
             git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks"
           fi
           ls "$THEOS/sdks" | head -5
 
-      - name: Build package
+      - name: Build package (rootless + gzip)
         run: |
           set -e
           export THEOS="$GITHUB_WORKSPACE/theos"
+          export THEOS_PACKAGE_SCHEME=rootless
+          export THEOS_PACKAGE_COMPRESSION=gzip
           make clean || true
           make package
+
+      - name: Force repack to gzip (iOS dpkg has no lzma)
+        run: |
+          set -e
+          ls -l packages/
+          for d in packages/*.deb; do
+            rm -rf _x && mkdir _x
+            dpkg-deb -R "$d" _x
+            dpkg-deb -Z gzip -b _x "$d"
+            echo "--- members of $d ---"
+            dpkg-deb -I "$d" || true
+            python3 - "$d" <<'PY'
+import sys
+b=open(sys.argv[1],'rb').read()
+assert b[:8]==b'!<arch>\n', 'not an ar archive'
+names=[]
+off=8
+while off+60<=len(b):
+    h=b[off:off+60]; n=h[0:16].decode().strip().rstrip('/'); s=int(h[48:58].decode().strip() or 0)
+    names.append(n); off+=60+s+(s%2)
+print('members:', names)
+assert 'data.tar.gz' in names, 'data.tar is NOT gzip -> will fail on iOS'
+print('OK: data.tar.gz present')
+PY
+          done
 
       - name: Upload .deb
         uses: actions/upload-artifact@v4
