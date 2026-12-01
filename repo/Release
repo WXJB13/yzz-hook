@@ -5,13 +5,13 @@ Codename: stable
 Architectures: iphoneos-arm64
 Components: main
 Description: Local YZZHook tweak repository
-Date: Tue, 01 Dec 2026 07:35:10 UTC
+Date: Tue, 01 Dec 2026 08:21:06 UTC
 MD5Sum:
- 740e40ab74f5e2b8f56c9db59832063d 672 Packages
- 39a7975aba65015f9ae92024726f0b53 555 Packages.gz
+ 34236740cb80613fd9254f759fb87dcf 659 Packages
+ b23999e2c9c82859939ab50abd465bdb 553 Packages.gz
 SHA1:
- 78a52fd6f91cbf6b0078650bed37ff298c73ffbd 672 Packages
- 81cf4596074ef9ae1dc800341c403917e5b3efca 555 Packages.gz
+ 43c8d1c042e4eab102d4d4972ee299b0b56275d2 659 Packages
+ accb181d31076a60eb9bd9f1aaaa4e979f9b55f8 553 Packages.gz
 SHA256:
- f110c23b805bf9d050ea6e8392f4c2c4d8e9b54200fea53d6ff7fe0679117514 672 Packages
- 2218ae772a57a04987ff6571f3e38e343ed5dd8377775a4b996e0c530219a2f2 555 Packages.gz
+ 40858eb5aa56ae56eef750428a08253717d136b13e31dc6c41597755a512e6de 659 Packages
+ 9e2946dc92705d10fa53ee831d67913ed01c57c3402402edd070906fd38e1b11 553 Packages.gz
