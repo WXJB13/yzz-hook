@@ -1,5 +1,5 @@
 Package: com.local.yzzhook
-Version: 1.0-3
+Version: 1.0-4
 Architecture: iphoneos-arm64
 Depends: firmware (>= 15.0)
 Maintainer: local
@@ -10,7 +10,7 @@ Description: 拼多多商品详情旁路采集（进程内只读，不发额外�
  在拼多多进程里旁路读取已经发生的商品详情响应，落到 /var/mobile/Documents/yz_queue，
  由电脑端接收端解析入库。只读，不联网，不额外请求，不影响账号。
 Filename: ./YZZHook.deb
-Size: 10190
-MD5sum: 07fb2f3d862f495aae28b3229d6d44a5
-SHA1: 691ca3d710ff4f2f1880f82002dc88511fd4d7ae
-SHA256: 5bea63defaa3dd3c9e962990b2b131f1d089e59c73263de802c5df5204b4f128
+Size: 12006
+MD5sum: 35207ea61a968cd00692389310f3918d
+SHA1: 1ac6a7acc42af461c4b475aa254ee26765aec73c
+SHA256: 29333cba13d454afa89c508655b12b9b836fcb5847d39dd80f18fabdaf5e509e
