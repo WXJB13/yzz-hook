@@ -1,9 +1,9 @@
 Package: com.local.yzzhook
 Name: YZZHook
-Version: 1.0-5
+Version: 1.0-6
 Architecture: iphoneos-arm64
 Depends: mobilesubstrate (>= 0.9.7100), preferenceloader, firmware (>= 15.0)
 Maintainer: local
 Author: local
-Description: Local pass-through capture of Pinduoduo goods detail response. Read-only, no extra requests. v1.0-5: probe log + relaxed detail match + store goods-list capture.
+Description: Local pass-through capture of Pinduoduo goods detail response. Read-only, no extra requests. v1.0-6: date-stamped queue filenames so the same goods can be re-captured on later days, enabling weekly sales deltas.
 Section: Tweaks
