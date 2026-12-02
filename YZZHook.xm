@@ -18,6 +18,13 @@
  *   3) 列表型响应也存下来：数组里 >=2 个带 goods_id 的对象，
  *      存成 _list_<项数>_<首个goods_id>.json，供电脑端分析店铺列表结构
  *      （店铺页一次能带十几款，比一个个点省事得多）
+ *
+ * v1.0-6 变更（同一链接要能反复采集，才能看出销量变化）：
+ *   文件名从 <gid>.json 改成 <gid>_<yyyymmdd>.json。
+ *   v1.0-5 是按 gid 命名，文件一旦存在就永远跳过 —— 一个链接采过一次，
+ *   这辈子都不会再采第二次，销量/销售额永远停在第一次的数字。
+ *   改成带日期后：同一天内点多次仍然只写一份（防重复），
+ *   换一天再点就会写新文件，电脑端按日期存快照，就能算出这一周卖了多少。
  */
 #import <Foundation/Foundation.h>
 #import <unistd.h>
@@ -29,6 +36,13 @@ static const NSUInteger kProbeMin  = 3000;    /* 探针：>=3KB 的 JSON 都记�
 static NSString *yz_now(void) {
     NSDateFormatter *f = [[NSDateFormatter alloc] init];
     f.dateFormat = @"yyyy-MM-dd HH:mm:ss";
+    return [f stringFromDate:[NSDate date]];
+}
+
+/* 当天日期 yyyymmdd，用于队列文件名 —— 同一天防重复，跨天可重采 */
+static NSString *yz_day(void) {
+    NSDateFormatter *f = [[NSDateFormatter alloc] init];
+    f.dateFormat = @"yyyyMMdd";
     return [f stringFromDate:[NSDate date]];
 }
 
@@ -116,7 +130,7 @@ static void yz_probe(NSUInteger len, NSDictionary *j, NSString *gid, NSUInteger 
     @try {
         NSString *bundle = [[NSBundle mainBundle] bundleIdentifier] ?: @"?";
         NSString *info = [NSString stringWithFormat:
-                          @"loaded pid=%d time=%@ ver=1.0-5 bundle=%@ tmp=%@\n",
+                          @"loaded pid=%d time=%@ ver=1.0-6 bundle=%@ tmp=%@\n",
                           getpid(), yz_now(), bundle, yz_tmp_queue()];
         NSData *d = [info dataUsingEncoding:NSUTF8StringEncoding];
         NSString *p1 = yz_write([NSString stringWithFormat:@"_alive_%d.txt", getpid()], d);
@@ -150,11 +164,13 @@ static void yz_probe(NSUInteger len, NSDictionary *j, NSString *gid, NSUInteger 
         if (g && g[@"goods_id"] && g[@"goods_name"] &&
             (hasPrice || skuN > 0) && data.length >= kDetailMin) {
 
-            NSString *exist = [yz_tmp_queue() stringByAppendingPathComponent:
-                               [NSString stringWithFormat:@"%@.json", gid]];
+            /* v1.0-6：文件名带日期，同一天只写一次，换一天能重采。
+               这样同一链接每周采一轮，电脑端就有多天快照可比销量变化。 */
+            NSString *fname = [NSString stringWithFormat:@"%@_%@.json", gid, yz_day()];
+            NSString *exist = [yz_tmp_queue() stringByAppendingPathComponent:fname];
             if ([fm fileExistsAtPath:exist]) return result;
 
-            NSString *p = yz_write([NSString stringWithFormat:@"%@.json", gid], data);
+            NSString *p = yz_write(fname, data);
             if (p) {
                 yz_append([yz_tmp_queue() stringByAppendingPathComponent:@"_hits.log"],
                           [NSString stringWithFormat:@"%@  detail  %luB  %@  -> %@\n",
